@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ペットケア・カレンダー</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7fb;
+        --panel: #ffffff;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --primary: #2563eb;
+        --primary-soft: #dbeafe;
+        --danger: #dc2626;
+        --success: #059669;
+        --border: #e5e7eb;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      .app {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 16px;
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 16px;
+      }
+
+      @media (max-width: 920px) {
+        .app { grid-template-columns: 1fr; }
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      }
+
+      .calendar {
+        padding: 16px;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .toolbar h1 {
+        margin: 0;
+        font-size: 1.2rem;
+      }
+
+      .toolbar button {
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text);
+        border-radius: 10px;
+        padding: 8px 10px;
+        cursor: pointer;
+      }
+
+      .weekday, .grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 8px;
+      }
+
+      .weekday div {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.85rem;
+        padding: 6px 0;
+      }
+
+      .day {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        min-height: 94px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        cursor: pointer;
+      }
+
+      .day:hover {
+        border-color: var(--primary);
+      }
+
+      .day.other {
+        opacity: 0.45;
+      }
+
+      .day.selected {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      .day .num {
+        font-weight: 700;
+        font-size: 0.9rem;
+      }
+
+      .tag {
+        display: inline-flex;
+        font-size: 0.72rem;
+        padding: 2px 6px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+      }
+
+      .tag.food {
+        background: #ecfdf5;
+        color: #065f46;
+        border-color: #a7f3d0;
+      }
+
+      .tag.waste {
+        background: #fff7ed;
+        color: #9a3412;
+        border-color: #fed7aa;
+      }
+
+      .side {
+        padding: 16px;
+      }
+
+      .side h2 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+
+      .selected-date {
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+
+      form {
+        display: grid;
+        gap: 8px;
+      }
+
+      label {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      input, select, textarea {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 10px;
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 60px;
+        resize: vertical;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .primary {
+        border: none;
+        background: var(--primary);
+        color: #fff;
+        border-radius: 10px;
+        padding: 10px;
+        cursor: pointer;
+      }
+
+      .events {
+        margin-top: 14px;
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        display: grid;
+        gap: 8px;
+      }
+
+      .event {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+        background: #fff;
+      }
+
+      .event-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .event small { color: var(--muted); }
+
+      .danger {
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: var(--danger);
+        border-radius: 8px;
+        padding: 6px 8px;
+        cursor: pointer;
+      }
+
+      .empty {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="card calendar">
+        <div class="toolbar">
+          <button id="prevMonth" type="button">◀</button>
+          <h1 id="monthLabel"></h1>
+          <button id="nextMonth" type="button">▶</button>
+        </div>
+        <div class="weekday" aria-hidden="true">
+          <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+        </div>
+        <div id="calendarGrid" class="grid"></div>
+      </section>
+
+      <aside class="card side">
+        <h2>記録を追加</h2>
+        <div id="selectedDateText" class="selected-date"></div>
+        <form id="eventForm">
+          <div>
+            <label for="petName">ペット名</label>
+            <input id="petName" name="petName" placeholder="例: モカ" required />
+          </div>
+          <div class="row">
+            <div>
+              <label for="type">種類</label>
+              <select id="type" name="type">
+                <option value="food">ご飯</option>
+                <option value="waste">排泄物</option>
+              </select>
+            </div>
+            <div>
+              <label for="time">時刻</label>
+              <input id="time" name="time" type="time" required />
+            </div>
+          </div>
+          <div>
+            <label for="amount">量 / 状態</label>
+            <input id="amount" name="amount" placeholder="例: 50g / 普通" required />
+          </div>
+          <div>
+            <label for="memo">メモ</label>
+            <textarea id="memo" name="memo" placeholder="体調メモなど"></textarea>
+          </div>
+          <button class="primary" type="submit">保存</button>
+        </form>
+
+        <section class="events">
+          <h2>当日の記録</h2>
+          <div id="eventsContainer"></div>
+        </section>
+      </aside>
+    </main>
+
+    <script>
+      const storeKey = "pet-care-calendar-v1";
+      const events = JSON.parse(localStorage.getItem(storeKey) || "{}");
+
+      const monthLabel = document.getElementById("monthLabel");
+      const grid = document.getElementById("calendarGrid");
+      const selectedDateText = document.getElementById("selectedDateText");
+      const eventsContainer = document.getElementById("eventsContainer");
+      const form = document.getElementById("eventForm");
+      const prevMonth = document.getElementById("prevMonth");
+      const nextMonth = document.getElementById("nextMonth");
+
+      let currentMonth = new Date();
+      let selectedDate = formatDateKey(new Date());
+
+      function formatDateKey(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, "0");
+        const d = String(date.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatDateLabel(dateKey) {
+        const [y, m, d] = dateKey.split("-").map(Number);
+        const date = new Date(y, m - 1, d);
+        return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+      }
+
+      function saveEvents() {
+        localStorage.setItem(storeKey, JSON.stringify(events));
+      }
+
+      function getEventList(dateKey) {
+        return (events[dateKey] || []).sort((a, b) => a.time.localeCompare(b.time));
+      }
+
+      function renderMonth() {
+        const year = currentMonth.getFullYear();
+        const month = currentMonth.getMonth();
+        monthLabel.textContent = `${year}年 ${month + 1}月`;
+
+        const first = new Date(year, month, 1);
+        const startDay = first.getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const prevDays = new Date(year, month, 0).getDate();
+
+        const cells = [];
+
+        for (let i = startDay - 1; i >= 0; i--) {
+          const d = prevDays - i;
+          cells.push({ date: new Date(year, month - 1, d), other: true });
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          cells.push({ date: new Date(year, month, d), other: false });
+        }
+
+        while (cells.length % 7 !== 0) {
+          const d = cells.length - (startDay + daysInMonth) + 1;
+          cells.push({ date: new Date(year, month + 1, d), other: true });
+        }
+
+        grid.innerHTML = "";
+
+        cells.forEach(({ date, other }) => {
+          const key = formatDateKey(date);
+          const list = getEventList(key);
+          const foodCount = list.filter((e) => e.type === "food").length;
+          const wasteCount = list.filter((e) => e.type === "waste").length;
+
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = `day${other ? " other" : ""}${key === selectedDate ? " selected" : ""}`;
+          cell.innerHTML = `
+            <span class="num">${date.getDate()}</span>
+            <div>
+              ${foodCount ? `<span class="tag food">ご飯 ${foodCount}</span>` : ""}
+              ${wasteCount ? `<span class="tag waste">排泄 ${wasteCount}</span>` : ""}
+            </div>
+          `;
+
+          cell.addEventListener("click", () => {
+            selectedDate = key;
+            renderMonth();
+            renderSelectedDate();
+            renderEvents();
+          });
+
+          grid.appendChild(cell);
+        });
+      }
+
+      function renderSelectedDate() {
+        selectedDateText.textContent = `${formatDateLabel(selectedDate)} の記録`;
+      }
+
+      function renderEvents() {
+        const list = getEventList(selectedDate);
+
+        if (list.length === 0) {
+          eventsContainer.innerHTML = '<div class="empty">記録はまだありません。</div>';
+          return;
+        }
+
+        eventsContainer.innerHTML = "";
+        list.forEach((ev) => {
+          const el = document.createElement("article");
+          el.className = "event";
+          el.innerHTML = `
+            <div class="event-head">
+              <strong>${ev.time} / ${ev.petName}</strong>
+              <span class="tag ${ev.type}">${ev.type === "food" ? "ご飯" : "排泄物"}</span>
+            </div>
+            <div>${ev.amount}</div>
+            ${ev.memo ? `<small>${ev.memo}</small>` : ""}
+          `;
+
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "danger";
+          remove.textContent = "削除";
+          remove.addEventListener("click", () => {
+            events[selectedDate] = getEventList(selectedDate).filter((x) => x.id !== ev.id);
+            if (events[selectedDate].length === 0) delete events[selectedDate];
+            saveEvents();
+            renderEvents();
+            renderMonth();
+          });
+
+          el.appendChild(remove);
+          eventsContainer.appendChild(el);
+        });
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const data = new FormData(form);
+        const payload = {
+          id: crypto.randomUUID(),
+          petName: (data.get("petName") || "").toString().trim(),
+          type: data.get("type"),
+          time: data.get("time"),
+          amount: (data.get("amount") || "").toString().trim(),
+          memo: (data.get("memo") || "").toString().trim(),
+        };
+
+        if (!payload.petName || !payload.time || !payload.amount) return;
+
+        events[selectedDate] = [...(events[selectedDate] || []), payload];
+        saveEvents();
+
+        form.reset();
+        const now = new Date();
+        document.getElementById("time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+        renderEvents();
+        renderMonth();
+      });
+
+      prevMonth.addEventListener("click", () => {
+        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1);
+        renderMonth();
+      });
+
+      nextMonth.addEventListener("click", () => {
+        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
+        renderMonth();
+      });
+
+      (function init() {
+        const now = new Date();
+        document.getElementById("time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        renderSelectedDate();
+        renderEvents();
+        renderMonth();
+      })();
+    </script>
+  </body>
+</html>
